@@ -41,24 +41,24 @@ class PorterStemmer:
 
         # Step 1
 
-        w = self.step_1a(w)
-        w = self.step_1b(w)
-        w = self.step_1c(w)  
+        w = self._step_1a(w)
+        w = self._step_1b(w)
+        w = self._step_1c(w)  
 
         # Step 2 , 3 , 4
 
-        w = self.step_2(w)
-        w = self.step_3(w)
-        w = self.step_4(w)
+        w = self._step_2(w)
+        w = self._step_3(w)
+        w = self._step_4(w)
 
         # Step 5
 
-        w = self.step_5a(w)
-        w = self.step_5b(w)
+        w = self._step_5a(w)
+        w = self._step_5b(w)
 
         return w
 
-    def is_consonant(self,word: str, i :int) -> bool:
+    def _is_consonant(self,word: str, i :int) -> bool:
         """ returns True if the character at index i in the word is a consonant.
         treats 'y' as a consonant if it is preceded by a vowel, and as a vowel 
         if it is preceded by a consonant.
@@ -68,10 +68,10 @@ class PorterStemmer:
         if ch in self.VOWELS:
             return False
         if ch == 'y':
-            return i == 0 or not self.is_consonant(word,i-1)
+            return i == 0 or not self._is_consonant(word,i-1)
         return True
 
-    def measure(self,stem: str) -> int:
+    def _measure(self,stem: str) -> int:
         """Compute Porter's measure (m) for the given stem.
         ''m'' is the count of VC sequences in the stem, where V is a vowel and C is a consonant.
         and used in many suffix removal rules to determine whether a suffix should be removed or not.
@@ -79,7 +79,7 @@ class PorterStemmer:
         m = 0
         is_prev_vowel = False
         for i in range(len(stem)):
-            is_cons = self.is_consonant(stem,i)
+            is_cons = self._is_consonant(stem,i)
             if not is_cons:
                 is_prev_vowel = True
             elif is_prev_vowel:
@@ -87,44 +87,33 @@ class PorterStemmer:
                 is_prev_vowel = False
         return m
 
-    def contains_vowel(self,stem: str) -> bool:
+    def _contains_vowel(self,stem: str) -> bool:
         """ returns True if the stem contains at least one vowel.
         """
         for i in range(len(stem)):
-            if not self.is_consonant(stem,i):
+            if not self._is_consonant(stem,i):
                 return True
         return False
 
-    def ends_with_double_consonant(self,stem: str) -> bool:
+    def _ends_with_double_consonant(self,stem: str) -> bool:
         """ returns True if the stem ends with a double consonant.
         """
         if len(stem) < 2:
             return False
-        return stem[-1] == stem[-2] and self.is_consonant(stem,len(stem)-1)
+        return stem[-1] == stem[-2] and self._is_consonant(stem,len(stem)-1)
 
-    def ends_with_cvc(self,stem: str) -> bool:
+    def _ends_with_cvc(self,stem: str) -> bool:
         """ returns True if the stem ends with a CVC sequence,
         where the final consonant is not 'w', 'x', or 'y'.
         """
         if len(stem) < 3:
             return False
-        return (self.is_consonant(stem,len(stem)-1) and
-                not self.is_consonant(stem,len(stem)-2) and
-                self.is_consonant(stem,len(stem)-3) and
+        return (self._is_consonant(stem,len(stem)-1) and
+                not self._is_consonant(stem,len(stem)-2) and
+                self._is_consonant(stem,len(stem)-3) and
                 stem[-1] not in 'wxy')
 
-    def replace_suffix_if_measure(
-        self,word: str,suffix: str,replacement: str,measure_threshold: int) -> str:
-        """ replaces the suffix of the word with the replacement
-        if the measure of the stem is greater than the threshold.
-        """
-        if word.endswith(suffix):
-            stem = word[:-len(suffix)]
-            if self.measure(stem) > measure_threshold:
-                return stem + replacement
-        return word
-
-    def step_1a(self,word: str) -> str:
+    def _step_1a(self,word: str) -> str:
         """ Step 1a of the Porter Stemming Algorithm.
         SSES -> SS, IES -> I, SS -> SS, S -> (delete)
         """
@@ -139,7 +128,7 @@ class PorterStemmer:
         else:
             return word
 
-    def step_1b(self, word: str) -> str:
+    def _step_1b(self, word: str) -> str:
         """Apply Step 1b of the Porter Stemming Algorithm. for the suffixes EED, ED, and ING.
         (m>0) EED -> EE, (*v*) ED -> (delete), (*v*) ING -> (delete)
         """
@@ -148,19 +137,19 @@ class PorterStemmer:
 
         if word.endswith('eed'):
             candidate = word[:-3]
-            if self.measure(candidate) > 0:
+            if self._measure(candidate) > 0:
                 return candidate + 'ee'
             return word
 
         elif word.endswith('ed'):
             candidate = word[:-2]
-            if self.contains_vowel(candidate):
+            if self._contains_vowel(candidate):
                 stem = candidate
                 suffix_removed = True
 
         elif word.endswith('ing'):
             candidate = word[:-3]
-            if self.contains_vowel(candidate):
+            if self._contains_vowel(candidate):
                 stem = candidate
                 suffix_removed = True
 
@@ -170,25 +159,25 @@ class PorterStemmer:
         if stem.endswith(('at', 'bl', 'iz')):
             return stem + 'e'
 
-        elif self.ends_with_double_consonant(stem) and stem[-1] not in 'lsz':
+        elif self._ends_with_double_consonant(stem) and stem[-1] not in 'lsz':
             return stem[:-1]
 
-        elif self.measure(stem) == 1 and self.ends_with_cvc(stem):
+        elif self._measure(stem) == 1 and self._ends_with_cvc(stem):
             return stem + 'e'
 
         return stem
 
-    def step_1c(self,word: str) -> str:
+    def _step_1c(self,word: str) -> str:
         """ Step 1c of the Porter Stemming Algorithm.
         (*v*) Y -> I
         """
         if word.endswith('y'):
             stem = word[:-1]
-            if self.contains_vowel(stem):
+            if self._contains_vowel(stem):
                 return stem + 'i'
         return word
     
-    def step_2(self,word: str) -> str:
+    def _step_2(self,word: str) -> str:
         """ Step 2 of the Porter Stemming Algorithm.
         (m>0) ATIONAL -> ATE, (m>0) TIONAL -> TION, (m>0) ENCI -> ENCE, (m>0) ANCI -> ANCE,
         (m>0) IZER -> IZE, (m>0) ABLI -> ABLE, (m>0) ALLI -> AL, (m>0) ENTLI -> ENT,
@@ -224,11 +213,11 @@ class PorterStemmer:
         for suffix, replacement in rules:
             if word.endswith(suffix):
                 stem = word[:-len(suffix)]
-                if self.measure(stem) > 0:
+                if self._measure(stem) > 0:
                     return stem + replacement
         return word
 
-    def step_3(self,word: str) -> str:
+    def _step_3(self,word: str) -> str:
         """ Step 3 of the Porter Stemming Algorithm.
         (m>0) ICATE -> IC, (m>0) ATIVE -> (delete), (m>0) ALIZE -> AL, (m>0) ICITI -> IC,
         (m>0) ICAL -> IC, (m>0) FUL -> (delete), (m>0) NESS -> (delete)
@@ -245,11 +234,11 @@ class PorterStemmer:
         for suffix, replacement in rules:
             if word.endswith(suffix):
                 stem = word[:-len(suffix)]
-                if self.measure(stem) > 0:
+                if self._measure(stem) > 0:
                     return stem + replacement
         return word
 
-    def step_4(self,word: str) -> str:
+    def _step_4(self,word: str) -> str:
         """ Step 4 of the Porter Stemming Algorithm.
         (m>1) AL -> (delete), (m>1) ANCE -> (delete), (m>1) ENCE -> (delete), (m>1) ER -> (delete),
         (m>1) IC -> (delete), (m>1) ABLE -> (delete), (m>1) IBLE -> (delete), (m>1) ANT -> (delete),
@@ -265,33 +254,33 @@ class PorterStemmer:
         for suffix in suffixes:
             if word.endswith(suffix):
                 stem = word[:-len(suffix)]
-                if self.measure(stem) > 1:
+                if self._measure(stem) > 1:
                     return stem
                 return word
             
         if word.endswith('ion'): # special case for 'ion' suffix it requires the stem to end with 's' or 't'
             stem = word[:-3]
-            if self.measure(stem) > 1 and (stem.endswith('s') or stem.endswith('t')):
+            if self._measure(stem) > 1 and (stem.endswith('s') or stem.endswith('t')):
                 return stem
             
         return word
 
-    def step_5a(self,word: str) -> str:
+    def _step_5a(self,word: str) -> str:
         """ Step 5a of the Porter Stemming Algorithm.
         (m>1) E -> (delete), (m=1 and not *o) E -> (delete)
         """
         if word.endswith('e'):
             stem = word[:-1]
-            m = self.measure(stem)
-            if m > 1 or (m == 1 and not self.ends_with_cvc(stem)):
+            m = self._measure(stem)
+            if m > 1 or (m == 1 and not self._ends_with_cvc(stem)):
                 return stem
         return word
 
-    def step_5b(self,word: str) -> str:
+    def _step_5b(self,word: str) -> str:
         """ Step 5b of the Porter Stemming Algorithm.
         (m>1 and *d and *L) -> (delete)
         """
-        if self.measure(word) > 1 and self.ends_with_double_consonant(word) and word.endswith('l'):
+        if self._measure(word) > 1 and self._ends_with_double_consonant(word) and word.endswith('l'):
             return word[:-1]
         return word
 _STEMMER = PorterStemmer()

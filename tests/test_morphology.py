@@ -54,46 +54,31 @@ class TestPorterHelpers(unittest.TestCase):
         self.stemmer = PorterStemmer()
 
     def test_is_consonant(self):
-        self.assertTrue(self.stemmer.is_consonant("cat", 0))
-        self.assertFalse(self.stemmer.is_consonant("cat", 1))
+        self.assertTrue(self.stemmer._is_consonant("cat", 0))
+        self.assertFalse(self.stemmer._is_consonant("cat", 1))
 
     def test_y_as_consonant(self):
-        self.assertTrue(self.stemmer.is_consonant("boy", 2))
+        self.assertTrue(self.stemmer._is_consonant("boy", 2))
 
     def test_y_as_vowel(self):
-        self.assertFalse(self.stemmer.is_consonant("by", 1))
+        self.assertFalse(self.stemmer._is_consonant("by", 1))
 
     def test_measure(self):
-        self.assertEqual(self.stemmer.measure("trouble"), 1)
-        self.assertEqual(self.stemmer.measure("tree"), 0)
+        self.assertEqual(self.stemmer._measure("trouble"), 1)
+        self.assertEqual(self.stemmer._measure("tree"), 0)
 
     def test_contains_vowel(self):
-        self.assertTrue(self.stemmer.contains_vowel("cat"))
-        self.assertFalse(self.stemmer.contains_vowel("wc"))
+        self.assertTrue(self.stemmer._contains_vowel("cat"))
+        self.assertFalse(self.stemmer._contains_vowel("wc"))
 
     def test_ends_with_double_consonant(self):
-        self.assertTrue(self.stemmer.ends_with_double_consonant("fall"))
-        self.assertFalse(self.stemmer.ends_with_double_consonant("cat"))
+        self.assertTrue(self.stemmer._ends_with_double_consonant("fall"))
+        self.assertFalse(self.stemmer._ends_with_double_consonant("cat"))
 
     def test_ends_with_cvc(self):
-        self.assertTrue(self.stemmer.ends_with_cvc("cat"))
-        self.assertFalse(self.stemmer.ends_with_cvc("box"))
-        self.assertFalse(self.stemmer.ends_with_cvc("boy"))
-
-    def test_replace_suffix_if_measure(self):
-        self.assertEqual(
-            self.stemmer.replace_suffix_if_measure(
-                "relational", "ational", "ate", 0
-            ),
-            "relate"
-        )
-
-        self.assertEqual(
-            self.stemmer.replace_suffix_if_measure(
-                "cat", "at", "ate", 1
-            ),
-            "cat"
-        )
+        self.assertTrue(self.stemmer._ends_with_cvc("cat"))
+        self.assertFalse(self.stemmer._ends_with_cvc("box"))
+        self.assertFalse(self.stemmer._ends_with_cvc("boy"))
 
 
 if __name__ == "__main__":
