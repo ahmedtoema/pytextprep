@@ -1,0 +1,1 @@
+"""Bundled word lists (stopwords, contractions) loaded via importlib.resources."""
