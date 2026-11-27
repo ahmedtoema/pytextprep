@@ -21,8 +21,9 @@ from pytextprep.steps.arabic import normalize_arabic
 from pytextprep.steps.tokenize import word_tokenize, sent_tokenize
 from pytextprep.steps.filtering import remove_stopwords, expand_contractions
 from pytextprep.steps.morphology import stem
+from pytextprep.trace import StepTrace, Trace
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Pipeline",
@@ -36,5 +37,7 @@ __all__ = [
     "Text",
     "remove_mentions",
     "remove_digits",
+    "Trace",
+    "StepTrace",
     "__version__",
 ]

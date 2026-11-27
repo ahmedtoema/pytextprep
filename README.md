@@ -11,7 +11,8 @@
 - **Filtering:** English stopword removal (negations are always kept) and contraction expansion.
 - **Group 3:** Porter (1980) stemmer and Arabic normalization.
 - **Pipeline:** steps are looked up in a registry by name, and names and parameters are validated when the pipeline is built.
-- **Method chaining (bonus):** `Text("...").remove_urls().lowercase().value`, where every registered step is a method automatically.
+- **Pipeline tracing:** `pipeline.explain(text)` shows what every step changed, word by word, which makes it easy to find the step responsible for an unexpected result.
+- **Method chaining:** `Text("...").remove_urls().lowercase().value`, where every registered step is a method automatically.
 
 ## Project Structure
 
@@ -23,7 +24,8 @@ pytextprep-project/
 │   ├── pipeline.py          # Pipeline (lookup + calling only)
 │   ├── exceptions.py        # PyTextPrepError and subclasses
 │   ├── validators.py        # @requires_str / @requires_str_list
-│   ├── chaining.py          # bonus: Text method chaining
+│   ├── trace.py             # Trace / StepTrace for Pipeline.explain
+│   ├── chaining.py          # Text method chaining
 │   ├── steps/
 │   │   ├── __init__.py
 │   │   ├── cleaning.py      # Group 1
@@ -42,6 +44,7 @@ pytextprep-project/
 │   ├── test_morphology.py
 │   ├── test_arabic.py
 │   ├── test_pipeline.py     # pipeline, registry, spec examples
+│   ├── test_trace.py        # Pipeline.explain
 │   └── test_chaining.py     # Text method chaining
 ├── README.md
 ├── LICENSE
@@ -252,7 +255,47 @@ print(Pipeline([("reverse", {})]).transform("abc"))
 # cba
 ```
 
-### Method chaining (bonus)
+### Explaining a pipeline
+
+When a pipeline's output looks wrong, `explain()` shows which step did what. It runs the same steps as `transform()` and records the text after each one, plus the words that step removed (`-`) and added (`+`):
+
+```python
+from pytextprep import Pipeline
+
+pipeline = Pipeline([
+    ("remove_urls", {}),
+    ("expand_contractions", {}),
+    ("remove_punctuation", {"keep_emojis": False}),
+    ("remove_stopwords", {"custom_words": ["check"]}),
+    ("lowercase", {}),
+])
+trace = pipeline.explain("I don't like spam emails! Visit https://test.com right NOW.")
+print(trace)
+# (input)              "I don't like spam emails! Visit https://test.com right NOW."
+# remove_urls          "I don't like spam emails! Visit right NOW."
+#                      -https://test.com
+# expand_contractions  'I do not like spam emails! Visit right NOW.'
+#                      -don't +do +not
+# remove_punctuation   'I do not like spam emails Visit right NOW'
+#                      -emails! -NOW. +emails +NOW
+# remove_stopwords     'not like spam emails Visit right'
+#                      -I -do -NOW
+# lowercase            'not like spam emails visit right'
+#                      -Visit +visit
+```
+
+The trace is also usable in code. `trace.output` is the same as `transform()`, and each entry in `trace.steps` is a read-only `StepTrace` with `step`, `params`, `before`, `after`, `removed`, `added`, `changed` and `summary`:
+
+```python
+print(trace.output)
+# not like spam emails visit right
+print([s.step for s in trace.steps if "NOW" in s.removed])
+# ['remove_stopwords']
+```
+
+`transform()` is built on `explain()`, so both always run the steps in exactly the same way.
+
+### Method chaining
 
 Every registered step is also a method of `Text`. Each call returns a **new** `Text` (the original never changes), and `.value` gives the final string. The methods are looked up in the registry when you call them, so a new `@register_step` function is chainable automatically, with no changes to `Text`.
 
@@ -296,7 +339,9 @@ Every function takes a `str` and returns a `str` (the tokenizers return `list[st
 | `expand_contractions` | `text` | `expand_contractions("They’re here")` → `"They are here"` | `test_filtering.py` |
 | `stem` | `text` | `stem("caresses ponies")` → `"caress poni"` | `test_morphology.py` |
 | `normalize_arabic` | `text`, `taa_marbuta=False` | `normalize_arabic("أحمد")` → `"احمد"` | `test_arabic.py` |
-| `Pipeline` | `steps`; `.transform(text, return_tokens=False)`; `.transform_batch(texts, return_tokens=False)`; `.steps` | `Pipeline([]).transform("  Hi  ")` → `"  Hi  "` | `test_pipeline.py` |
+| `Pipeline` | `steps`; `.transform(text, return_tokens=False)`; `.transform_batch(texts, return_tokens=False)`; `.explain(text)`; `.steps` | `Pipeline([]).transform("  Hi  ")` → `"  Hi  "` | `test_pipeline.py`, `test_trace.py` |
+| `Trace` | returned by `Pipeline.explain`; `.text`, `.steps`, `.output`; `print()` shows the table | `Pipeline([("lowercase", {})]).explain("Hi").output` → `"hi"` | `test_trace.py` |
+| `StepTrace` | one step of a `Trace`; `.step`, `.params`, `.before`, `.after`, `.removed`, `.added`, `.changed`, `.summary` | `trace.steps[0].removed` → `("don't",)` | `test_trace.py` |
 | `register_step` | `name` | `@register_step("reverse")` | `test_pipeline.py` |
 | `get_step` | `name` | `get_step("lowercase")` → the `lowercase` function | `test_pipeline.py` |
 | `available_steps` | none | `available_steps()` → `["lowercase", ...]` | `test_pipeline.py` |
@@ -306,7 +351,7 @@ Every function takes a `str` and returns a `str` (the tokenizers return `list[st
 
 ## Group 3 Features: What and Why
 
-- **Porter stemmer (`stem`, `steps/morphology.py`):** implements Martin Porter's original 1980 algorithm, steps 1a–5b. I chose it because it is purely rule-based, so it needs no word lists or training data, and every rule can be checked against the published paper. Stemming also shrinks the vocabulary for search and classification (`connected`, `connecting`, `connection` → `connect`).
+- **Porter stemmer (`stem`, `steps/morphology.py`):** implements Martin Porter's original 1980 algorithm, steps 1a–5b. I chose it because I wanted to see how libraries like NLTK deal with stemming algorithms internally. Calling `PorterStemmer().stem()` from NLTK hides all the work, so I wrote the algorithm myself from the original paper, without copying any library code. That meant implementing the ideas a stemming library is built on: deciding whether a letter is a consonant (`y` depends on the letter before it), computing the measure *m* of a stem, and applying suffix rules in order, each guarded by a condition. It also showed me why NLTK offers more than one mode: the original algorithm has known quirks (`are` → `ar`), and libraries add their own extensions on top of it. Porter is a good algorithm to study this way because it is purely rule-based, so it needs no word lists or training data, and every rule can be checked against the paper. Stemming also shrinks the vocabulary for search and classification (`connected`, `connecting`, `connection` → `connect`).
 - **Arabic normalization (`normalize_arabic`, `steps/arabic.py`):** removes diacritics (tashkeel, including the dagger alef) and tatweel, unifies `أ إ آ` to `ا` and `ى` to `ي`, and optionally maps `ة` to `ه`. I chose it because Arabic text on the web writes the same word in many forms (`أحمد` / `احمد` / `أَحْمَد`), and without normalization these count as different words.
 
 ## Running Tests
@@ -333,7 +378,8 @@ python -m doctest -v pytextprep/steps/cleaning.py
 
 - **Steps** (`steps/`): each preprocessing function exists in exactly one place and is registered once with `@register_step("name")`.
 - **Registry** (`registry.py`): maps step names to functions; unknown names get a `difflib` suggestion.
-- **Pipeline** (`pipeline.py`): contains no cleaning logic. It validates step names and parameters with `inspect.signature` at build time, then calls the steps in order.
+- **Pipeline** (`pipeline.py`): contains no cleaning logic. It validates step names and parameters with `inspect.signature` at build time, then calls the steps in order. Steps run in one place only, `explain()`; `transform()` returns the trace's output.
+- **Tracing** (`trace.py`): read-only `Trace` and `StepTrace` records, plus a word-level diff built on `difflib.SequenceMatcher`.
 - **Validators** (`validators.py`): the `@requires_str` / `@requires_str_list` decorators enforce the str-input rule in one place. They use `functools.wraps`, so `help()` and `inspect.signature` still show the real parameters.
 - **Resources** (`resources/`): word lists are loaded once with `importlib.resources`.
 - **Chaining** (`chaining.py`): `Text.__getattr__` turns any registered step name into a method that returns a new `Text`, so there is no per-step code to keep in sync.
@@ -354,6 +400,7 @@ python -m doctest -v pytextprep/steps/cleaning.py
 - `expand_contractions` has one expansion per contraction: `he's` always becomes `he is` (never `he has`), and `I'd` always becomes `I would`.
 - `stem` is English-only and always returns lowercase.
 - `normalize_arabic` does not change hamza on waw/yaa (`ؤ`, `ئ`); there is no Arabic stopword list.
+- `explain()` compares whitespace-separated words, so a word with attached punctuation counts as replaced (`emails!` → `emails` shows as `-emails! +emails`), and a change inside a word is shown as a whole-word replacement.
 - `Text` only chains registered steps; the tokenizers return lists, so they are not methods of `Text`. A wrong parameter is reported when the method is called (Python's own `TypeError`), not earlier as in `Pipeline`.
 - The decorators `register_step`, `requires_str` and `requires_str_list` have no `Callable` type hints.
 

@@ -3,7 +3,8 @@ import inspect
 from pytextprep.registry import get_step
 from pytextprep.exceptions import InvalidStepParamsError
 from copy import deepcopy
-
+from pytextprep.trace import StepTrace, Trace, _word_diff
+from pytextprep.validators import _check_str
 class Pipeline:
     """Chain registered steps and apply them to text in order.
 
@@ -67,7 +68,7 @@ class Pipeline:
             >>> Pipeline([("lowercase", {})]).steps
             [('lowercase', {})]
         """
-        return list(self._steps) # creates a new list, so modifying it won't affect the original list.
+        return deepcopy(self._steps) # so modifying it won't affect the original list.
 
     def transform(self, text: str, return_tokens: bool = False) -> str|list[str]:
         """Run every step on text, in order.
@@ -83,13 +84,40 @@ class Pipeline:
             >>> Pipeline([("lowercase", {})]).transform("NLP Rocks", return_tokens=True)
             ['nlp', 'rocks']
         """        
-        for step_name, params in self._steps:
-            step_func = get_step(step_name)
-            text = step_func(text, **params)
-
+        result = self.explain(text).output
         if return_tokens:
-            return text.split()
-        return text
+            return result.split()
+        return result
+  
+    def explain(self, text: str) -> Trace:
+        """Run every step and record what each one changed.
+
+        Args:
+            text: The input text.
+
+        Returns:
+            A Trace; print it for a step-by-step table, or use
+            .steps / .output in code.
+
+        Raises:
+            TypeError: If text is not a str.
+
+        Example:
+            >>> trace = Pipeline([("expand_contractions", {})]).explain("I'm here")
+            >>> trace.steps[0].removed, trace.steps[0].added
+            (("I'm",), ('I', 'am'))
+            >>> trace.output
+            'I am here'
+        """
+        _check_str(text)
+        original = text
+        records = []
+        for step_name, params in self._steps:
+            after = get_step(step_name)(text, **params)
+            removed, added = _word_diff(text, after)
+            records.append(StepTrace(step_name, dict(params), text, after, removed, added))
+            text = after
+        return Trace(original, tuple(records))
 
     def transform_batch(self, texts: list[str], return_tokens: bool = False) -> list[str|list[str]]:
         """Apply transform() to each text, keeping the input order.

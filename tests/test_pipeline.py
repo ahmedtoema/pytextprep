@@ -173,7 +173,7 @@ class TestPipeline(unittest.TestCase):
         self.assertTrue(issubclass(InvalidStepParamsError, PyTextPrepError))
 
     def test_version_is_defined(self):
-        self.assertEqual(pytextprep.__version__, "0.1.0")
+        self.assertEqual(pytextprep.__version__, "0.2.0")
 
 
 
