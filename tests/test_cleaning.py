@@ -7,6 +7,8 @@ from pytextprep.steps.cleaning import (
     remove_emails,
     remove_punctuation,
     normalize_repeating_chars,
+    remove_mentions,
+    remove_digits
 )
 
 
@@ -104,6 +106,8 @@ class TestCleaning(unittest.TestCase):
             remove_emails,
             remove_punctuation,
             normalize_repeating_chars,
+            remove_mentions,
+            remove_digits,
         ]
 
         for func in functions:
@@ -128,7 +132,27 @@ class TestCleaning(unittest.TestCase):
             "stop words dont",
         )
 
+    # remove_mentions
+    def test_remove_mentions_spec(self):
+        self.assertEqual(remove_mentions("thanks @iti_student!"), "thanks !")
 
+    def test_remove_mentions_keeps_emails(self):
+        self.assertEqual(
+            remove_mentions("write to ali@iti.gov.eg"), "write to ali@iti.gov.eg"
+        )
+
+    def test_remove_mentions_multiple(self):
+        self.assertEqual(remove_mentions("@ali and @sara_2 said hi"), "and said hi")
+
+    # remove_digits
+    def test_remove_digits_spec(self):
+        self.assertEqual(remove_digits("Room 101B"), "Room B")
+
+    def test_remove_digits_inside_word(self):
+        self.assertEqual(remove_digits("abc123def"), "abc def")
+
+    def test_remove_digits_arabic_indic(self):
+        self.assertEqual(remove_digits("عام ٢٠٢٦ year"), "عام year")
 
     # Edge cases: invalid input types
     def test_invalid_input_types(self):
@@ -139,6 +163,8 @@ class TestCleaning(unittest.TestCase):
             remove_emails,
             remove_punctuation,
             normalize_repeating_chars,
+            remove_mentions,
+            remove_digits,
         ]
 
         invalid_inputs = [

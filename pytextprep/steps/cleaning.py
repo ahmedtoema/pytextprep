@@ -5,11 +5,14 @@ from pytextprep.validators import requires_str
 from pytextprep.registry import register_step
 
 
-
 WHITESPACE_PATTERN = re.compile(r'\s+')
 URL_PATTERN = re.compile(r"(?:https?://|ftp://|www\.)[\w-]+(?:\.[\w-]+)+(?:/[\w.,@?^=%&:/~+#-]*[\w@?^=%&/~+#-])?",re.IGNORECASE)    
 EMAIL_PATTERN = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")    
 REPEATING_CHAR_PATTERN = re.compile(r'(.)\1{2,}')
+
+# additional 2 features 
+MENTION_PATTERN = re.compile(r"(?<![\w.@])@\w+")
+DIGIT_PATTERN = re.compile(r"\d+")
 
 APOSTROPHES = {"'", "\u2019"}
 
@@ -142,3 +145,37 @@ def normalize_repeating_chars(text:str, keep:int=1)->str:
     return REPEATING_CHAR_PATTERN.sub(lambda match: match.group(1) * keep, text)
 
 
+@register_step("remove_mentions")
+@requires_str
+def remove_mentions(text: str) -> str:
+    """Remove @user mentions, leaving email addresses untouched.
+
+    Args:
+        text (str): The input text.
+
+    Returns:
+        str: The text without mentions.
+
+    Example:
+        >>> remove_mentions("thanks @iti_student!")
+        'thanks !'
+    """
+    return _collapse_whitespace(MENTION_PATTERN.sub(" ", text))
+
+
+@register_step("remove_digits")
+@requires_str
+def remove_digits(text: str) -> str:
+    """Remove all digits.
+
+    Args:
+        text (str): The input text.
+
+    Returns:
+        str: The text without digits.
+
+    Example:
+        >>> remove_digits("Room 101B")
+        'Room B'
+    """
+    return _collapse_whitespace(DIGIT_PATTERN.sub(" ", text))

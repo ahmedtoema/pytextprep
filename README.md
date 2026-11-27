@@ -6,7 +6,7 @@
 
 ## Features
 
-- **Cleaning:** lowercase (Unicode-aware `casefold`), whitespace normalization, URL and email removal, punctuation removal (emoji-aware), repeated-character normalization.
+- **Cleaning:** lowercase (Unicode-aware `casefold`), whitespace normalization, URL and email removal, punctuation removal (emoji-aware), repeated-character normalization, @mention removal (emails are kept), digit removal.
 - **Tokenization:** word tokenizer (keeps `isn't` and `state-of-the-art` together) and sentence tokenizer (knows `Dr.`, `e.g.`, `3.14`, …).
 - **Filtering:** English stopword removal (negations are always kept) and contraction expansion.
 - **Group 3:** Porter (1980) stemmer and Arabic normalization.
@@ -124,7 +124,7 @@ print(arabic.transform("أَهْلاً بِكُم في الـــمـعهد!!"))
 ```python
 from pytextprep import (
     lowercase, normalize_whitespace, remove_urls, remove_emails,
-    remove_punctuation, normalize_repeating_chars,
+    remove_punctuation, normalize_repeating_chars, remove_mentions, remove_digits,
 )
 
 print(lowercase("Straße"))
@@ -141,6 +141,12 @@ print(remove_punctuation("stop-words, don't!! 😊", keep_emojis=False))
 # stop words dont
 print(normalize_repeating_chars("I looove it, sooo good"))
 # I love it, so good
+print(remove_mentions("thanks @iti_student!"))
+# thanks !
+print(remove_mentions("write to ali@iti.gov.eg"))
+# write to ali@iti.gov.eg
+print(remove_digits("Room 101B"))
+# Room B
 ```
 
 ### Tokenization
@@ -202,7 +208,7 @@ print(pipeline.transform_batch(["THE QUICK BROWN FOX", "PYTHON IS A GREAT LANGUA
 print(pipeline)
 # Pipeline(steps=[('lowercase', {}), ('remove_stopwords', {}), ('stem', {})])
 print(available_steps())
-# ['lowercase', 'normalize_whitespace', 'remove_urls', 'remove_emails', 'remove_punctuation', 'normalize_repeating_chars', 'normalize_arabic', 'remove_stopwords', 'expand_contractions', 'stem']
+# ['lowercase', 'normalize_whitespace', 'remove_urls', 'remove_emails', 'remove_punctuation', 'normalize_repeating_chars', 'remove_mentions', 'remove_digits', 'normalize_arabic', 'remove_stopwords', 'expand_contractions', 'stem']
 ```
 
 ### Errors
@@ -282,6 +288,8 @@ Every function takes a `str` and returns a `str` (the tokenizers return `list[st
 | `remove_emails` | `text`, `replace_with=""` | `remove_emails("write to ali@iti.gov.eg today")` → `"write to today"` | `test_cleaning.py` |
 | `remove_punctuation` | `text`, `keep_emojis=True` | `remove_punctuation("rock'n'roll!!")` → `"rocknroll"` | `test_cleaning.py` |
 | `normalize_repeating_chars` | `text`, `keep=1` | `normalize_repeating_chars("sooo", keep=2)` → `"soo"` | `test_cleaning.py` |
+| `remove_mentions` | `text` | `remove_mentions("thanks @iti_student!")` → `"thanks !"` | `test_cleaning.py` |
+| `remove_digits` | `text` | `remove_digits("Room 101B")` → `"Room B"` | `test_cleaning.py` |
 | `word_tokenize` | `text` | `word_tokenize("isn't it?")` → `["isn't", "it"]` | `test_tokenize.py` |
 | `sent_tokenize` | `text` | `sent_tokenize("Pi is 3.14. Use e.g. this one!")` → `["Pi is 3.14.", "Use e.g. this one!"]` | `test_tokenize.py` |
 | `remove_stopwords` | `text`, `custom_words=None`, `extra_only=False` | `remove_stopwords("THE end")` → `"end"` | `test_filtering.py` |
@@ -337,6 +345,8 @@ python -m doctest -v pytextprep/steps/cleaning.py
 
 - `remove_urls` only detects URLs starting with `http://`, `https://`, `ftp://` or `www.` (in any letter case); a bare domain like `example.com` is kept.
 - `remove_emails` matches ASCII addresses only.
+- `remove_mentions` treats a handle as letters, digits and `_` only, so `@ali.b` loses `@ali` but keeps `.b`.
+- `remove_digits` replaces digits with a space, so they split words: `mp3` → `mp`, and `abc123def` → `abc def`.
 - `remove_punctuation(keep_emojis=True)` keeps every Unicode "Symbol, other" character, so `©` and `°` are kept along with emojis (there is no dedicated `is_emoji` check).
 - `sent_tokenize` knows a fixed list of abbreviations (`Dr.`, `Mr.`, `Mrs.`, `e.g.`, `i.e.`, `etc.`) and splits only before a capital letter or digit, so a sentence starting in lowercase, or one after a closing quote (`"Stop." Then`), is not split.
 - `word_tokenize` splits decimals (`3.14` → `3`, `14`) and treats `_` as a letter.

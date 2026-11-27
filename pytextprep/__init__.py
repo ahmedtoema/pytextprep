@@ -14,6 +14,8 @@ from pytextprep.steps.cleaning import (
     remove_emails,
     remove_punctuation,
     normalize_repeating_chars,
+    remove_mentions,
+    remove_digits
 )
 from pytextprep.steps.arabic import normalize_arabic
 from pytextprep.steps.tokenize import word_tokenize, sent_tokenize
@@ -32,5 +34,7 @@ __all__ = [
     "remove_stopwords", "expand_contractions",
     "stem",
     "Text",
+    "remove_mentions",
+    "remove_digits",
     "__version__",
 ]
