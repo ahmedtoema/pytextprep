@@ -29,7 +29,10 @@ class TestCleaning(unittest.TestCase):
             remove_urls("go to https://a.io/x?y=1."),
             "go to ."
         )
-
+    def test_remove_urls_uppercase(self):
+        self.assertEqual(remove_urls("Visit HTTPS://a.io NOW"), "Visit NOW")
+        self.assertEqual(remove_urls("WWW.ITI.GOV.EG now"), "now")
+        
     def test_remove_invalid_url(self):
         self.assertEqual(
             remove_urls("not a url: http:/broken"),

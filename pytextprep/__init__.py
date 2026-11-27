@@ -1,5 +1,5 @@
 """PyTextPrep: a lightweight, pure-Python text preprocessing library. © Ahmed Toema"""
-
+from pytextprep.chaining import Text
 from pytextprep.pipeline import Pipeline
 from pytextprep.registry import register_step, get_step, available_steps
 from pytextprep.exceptions import (
@@ -31,5 +31,6 @@ __all__ = [
     "word_tokenize", "sent_tokenize",
     "remove_stopwords", "expand_contractions",
     "stem",
+    "Text",
     "__version__",
 ]

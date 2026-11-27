@@ -11,6 +11,7 @@
 - **Filtering:** English stopword removal (negations are always kept) and contraction expansion.
 - **Group 3:** Porter (1980) stemmer and Arabic normalization.
 - **Pipeline:** steps are looked up in a registry by name, and names and parameters are validated when the pipeline is built.
+- **Method chaining (bonus):** `Text("...").remove_urls().lowercase().value`, where every registered step is a method automatically.
 
 ## Project Structure
 
@@ -22,6 +23,7 @@ pytextprep-project/
 │   ├── pipeline.py          # Pipeline (lookup + calling only)
 │   ├── exceptions.py        # PyTextPrepError and subclasses
 │   ├── validators.py        # @requires_str / @requires_str_list
+│   ├── chaining.py          # bonus: Text method chaining
 │   ├── steps/
 │   │   ├── __init__.py
 │   │   ├── cleaning.py      # Group 1
@@ -39,7 +41,8 @@ pytextprep-project/
 │   ├── test_filtering.py
 │   ├── test_morphology.py
 │   ├── test_arabic.py
-│   └── test_pipeline.py     # pipeline, registry, spec examples
+│   ├── test_pipeline.py     # pipeline, registry, spec examples
+│   └── test_chaining.py     # Text method chaining
 ├── README.md
 ├── LICENSE
 └── pyproject.toml
@@ -243,6 +246,30 @@ print(Pipeline([("reverse", {})]).transform("abc"))
 # cba
 ```
 
+### Method chaining (bonus)
+
+Every registered step is also a method of `Text`. Each call returns a **new** `Text` (the original never changes), and `.value` gives the final string. The methods are looked up in the registry when you call them, so a new `@register_step` function is chainable automatically, with no changes to `Text`.
+
+```python
+from pytextprep import Text
+
+result = (
+    Text("I don't like spam!! Visit HTTPS://test.com NOW 😊")
+    .remove_urls()
+    .expand_contractions()
+    .remove_punctuation(keep_emojis=False)
+    .lowercase()
+)
+print(result.value)
+# i do not like spam visit now
+print(repr(Text("Hello").lowercase()))
+# Text('hello')
+print(Text("sooo good").normalize_repeating_chars(keep=2))
+# soo good
+```
+
+An unknown method raises `AttributeError` with the same suggestion as `Pipeline`, for example `Text("x").remove_url()` gives `'remove_url' is not a step. Did you mean 'remove_urls'?`.
+
 ## API Reference
 
 Every function takes a `str` and returns a `str` (the tokenizers return `list[str]`). Non-string input raises `TypeError: expected str, got <type>`, and an empty string returns `""` (or `[]` for tokenizers).
@@ -265,6 +292,7 @@ Every function takes a `str` and returns a `str` (the tokenizers return `list[st
 | `register_step` | `name` | `@register_step("reverse")` | `test_pipeline.py` |
 | `get_step` | `name` | `get_step("lowercase")` → the `lowercase` function | `test_pipeline.py` |
 | `available_steps` | none | `available_steps()` → `["lowercase", ...]` | `test_pipeline.py` |
+| `Text` | `value`; every registered step as a method (same parameters, minus `text`); `.value` | `Text("A B").lowercase().value` → `"a b"` | `test_chaining.py` |
 
 **Exceptions** (all in `test_pipeline.py`): `PyTextPrepError` is the base class; `UnknownStepError` (unknown step name, with a "did you mean" suggestion) and `InvalidStepParamsError` (parameter not in the step's signature) are raised when a `Pipeline` is built.
 
@@ -300,13 +328,14 @@ python -m doctest -v pytextprep/steps/cleaning.py
 - **Pipeline** (`pipeline.py`): contains no cleaning logic. It validates step names and parameters with `inspect.signature` at build time, then calls the steps in order.
 - **Validators** (`validators.py`): the `@requires_str` / `@requires_str_list` decorators enforce the str-input rule in one place. They use `functools.wraps`, so `help()` and `inspect.signature` still show the real parameters.
 - **Resources** (`resources/`): word lists are loaded once with `importlib.resources`.
+- **Chaining** (`chaining.py`): `Text.__getattr__` turns any registered step name into a method that returns a new `Text`, so there is no per-step code to keep in sync.
 - All regular expressions are compiled once at module level.
 
 **Adding a step:** writing one decorated function in an existing `steps/` module is enough; `Pipeline` and the registry need no changes. A **new** module must also be imported in `pytextprep/__init__.py` so its decorators run (and listed in `__all__` to be exported).
 
 ## Known Limitations
 
-- `remove_urls` only detects URLs starting with `http://`, `https://` or `www.`; a bare domain like `example.com` is kept.
+- `remove_urls` only detects URLs starting with `http://`, `https://`, `ftp://` or `www.` (in any letter case); a bare domain like `example.com` is kept.
 - `remove_emails` matches ASCII addresses only.
 - `remove_punctuation(keep_emojis=True)` keeps every Unicode "Symbol, other" character, so `©` and `°` are kept along with emojis (there is no dedicated `is_emoji` check).
 - `sent_tokenize` knows a fixed list of abbreviations (`Dr.`, `Mr.`, `Mrs.`, `e.g.`, `i.e.`, `etc.`) and splits only before a capital letter or digit, so a sentence starting in lowercase, or one after a closing quote (`"Stop." Then`), is not split.
@@ -315,6 +344,7 @@ python -m doctest -v pytextprep/steps/cleaning.py
 - `expand_contractions` has one expansion per contraction: `he's` always becomes `he is` (never `he has`), and `I'd` always becomes `I would`.
 - `stem` is English-only and always returns lowercase.
 - `normalize_arabic` does not change hamza on waw/yaa (`ؤ`, `ئ`); there is no Arabic stopword list.
+- `Text` only chains registered steps; the tokenizers return lists, so they are not methods of `Text`. A wrong parameter is reported when the method is called (Python's own `TypeError`), not earlier as in `Pipeline`.
 - The decorators `register_step`, `requires_str` and `requires_str_list` have no `Callable` type hints.
 
 ## License

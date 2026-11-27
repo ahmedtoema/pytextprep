@@ -7,7 +7,7 @@ from pytextprep.registry import register_step
 
 
 WHITESPACE_PATTERN = re.compile(r'\s+')
-URL_PATTERN = re.compile(r"(?:https?://|ftp://|www\.)[\w-]+(?:\.[\w-]+)+(?:/[\w.,@?^=%&:/~+#-]*[\w@?^=%&/~+#-])?")    
+URL_PATTERN = re.compile(r"(?:https?://|ftp://|www\.)[\w-]+(?:\.[\w-]+)+(?:/[\w.,@?^=%&:/~+#-]*[\w@?^=%&/~+#-])?",re.IGNORECASE)    
 EMAIL_PATTERN = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")    
 REPEATING_CHAR_PATTERN = re.compile(r'(.)\1{2,}')
 
