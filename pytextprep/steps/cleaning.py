@@ -1,4 +1,4 @@
-"""core text cleaning (case, whitespace, URLs, emails, punctuation)."""
+"""core text cleaning (case, whitespace, URLs, emails, punctuation, digits, mention)."""
 import re 
 import unicodedata
 from pytextprep.validators import requires_str
@@ -17,7 +17,7 @@ DIGIT_PATTERN = re.compile(r"\d+")
 APOSTROPHES = {"'", "\u2019"}
 
 def _collapse_whitespace(text: str) -> str:
-    """Collapse runs of whitespace into a single space and strip both ends."""
+    """Collapse whitespaces into a single space and strip both ends."""
     return WHITESPACE_PATTERN.sub(" ", text).strip()
 
 @register_step("lowercase")
@@ -115,7 +115,7 @@ def remove_punctuation(text:str, keep_emojis:bool=True)->str:
 
         category = unicodedata.category(char)
 
-        if category == "So" and keep_emojis: # Symbol,other : 
+        if category == "So" and keep_emojis: # Symbol,other : emoji 
             result.append(char)
         elif category.startswith(("P", "S")):
             result.append(" ")

@@ -1,4 +1,4 @@
-"""Input validation decorators shared by every public step."""
+"""Input validation decorators shared by every public step"""
 from functools import wraps
 
 def _check_str(text: object) -> None:

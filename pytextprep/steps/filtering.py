@@ -1,4 +1,4 @@
-"""stopword removal and contraction expansion."""
+"""stopword removal and contraction expansion"""
 from pytextprep.steps.tokenize import word_tokenize
 from importlib.resources import files
 from pytextprep.validators import requires_str

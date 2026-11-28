@@ -1,4 +1,4 @@
-"""Arabic text normalization."""
+"""Arabic text normalization"""
 import re
 from pytextprep.validators import requires_str
 from pytextprep.registry import register_step

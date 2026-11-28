@@ -1,4 +1,4 @@
-"""Exception hierarchy for pytextprep; all errors subclass PyTextPrepError."""
+"""Exception hierarchy for pytextprep; all errors subclass PyTextPrepError"""
 class PyTextPrepError(Exception):
     """Base exception for pytextprep; catch this to handle any library error.
 

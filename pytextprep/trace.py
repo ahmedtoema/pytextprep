@@ -1,4 +1,4 @@
-"""Step-by-step tracing of a Pipeline run.
+"""Step-by-step tracing of a Pipeline run
 
 Example:
     >>> from pytextprep import Pipeline

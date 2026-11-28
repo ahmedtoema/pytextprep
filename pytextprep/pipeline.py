@@ -1,4 +1,4 @@
-"""Pipeline: run a sequence of registered steps over text."""
+"""Pipeline: run a sequence of registered steps over text"""
 import inspect
 from pytextprep.registry import get_step
 from pytextprep.exceptions import InvalidStepParamsError

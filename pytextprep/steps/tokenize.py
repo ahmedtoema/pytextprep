@@ -1,4 +1,4 @@
-"""word and sentence tokenizers."""
+"""word and sentence tokenizers"""
 import re
 from pytextprep.validators import requires_str_list
 

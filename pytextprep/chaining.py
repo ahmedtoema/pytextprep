@@ -1,4 +1,4 @@
-"""method chaining over every registered step.
+"""method chaining over every registered step
 
 Example:
     >>> Text("Visit HTTPS://a.io NOW").remove_urls().lowercase().value

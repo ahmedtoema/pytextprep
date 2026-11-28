@@ -1,4 +1,4 @@
-"""Porter (1980) stemmer."""
+"""Porter (1980) stemmer"""
 from pytextprep.validators import requires_str
 from pytextprep.registry import register_step
 from pytextprep.steps.tokenize import word_tokenize

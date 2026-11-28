@@ -1,4 +1,4 @@
-"""PyTextPrep: a lightweight, pure-Python text preprocessing library. © Ahmed Toema"""
+"""PyTextPrep: a lightweight, pure-Python text preprocessing library © Ahmed Toema"""
 from pytextprep.chaining import Text
 from pytextprep.pipeline import Pipeline
 from pytextprep.registry import register_step, get_step, available_steps

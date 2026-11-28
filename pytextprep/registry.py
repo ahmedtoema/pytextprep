@@ -1,4 +1,4 @@
-"""Step registry: maps step names to functions so Pipeline can look them up."""
+"""Step registry: maps step names to functions so Pipeline can look them up"""
 import difflib
 from pytextprep.exceptions import UnknownStepError
 
