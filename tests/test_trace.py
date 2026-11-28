@@ -51,6 +51,13 @@ class TestExplain(unittest.TestCase):
         self.assertEqual(contractions.added, ("do", "not"))
         self.assertEqual(contractions.summary, "-don't +do +not")
 
+    def test_diff_is_computed_lazily_and_cached(self):
+        step = self.pipeline.explain(RAW).steps[1]
+        self.assertIsNone(step._diff)                 # nothing computed yet
+        first = step.removed                          # first read computes it
+        self.assertIsNotNone(step._diff)
+        self.assertIs(step.removed, first)            # second read reuses the cache
+
     def test_no_change_and_whitespace_only(self):
         trace = Pipeline([("lowercase", {}), ("normalize_whitespace", {})]).explain("a   b")
         self.assertFalse(trace.steps[0].changed)

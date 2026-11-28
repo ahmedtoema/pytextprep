@@ -1,9 +1,9 @@
-"""Pipeline: run a sequence of registered steps over text"""
+"""Pipeline: run a sequence of registered steps over text."""
 import inspect
 from pytextprep.registry import get_step
 from pytextprep.exceptions import InvalidStepParamsError
 from copy import deepcopy
-from pytextprep.trace import StepTrace, Trace, _word_diff
+from pytextprep.trace import StepTrace, Trace
 from pytextprep.validators import _check_str
 class Pipeline:
     """Chain registered steps and apply them to text in order.
@@ -114,8 +114,7 @@ class Pipeline:
         records = []
         for step_name, params in self._steps:
             after = get_step(step_name)(text, **params)
-            removed, added = _word_diff(text, after)
-            records.append(StepTrace(step_name, dict(params), text, after, removed, added))
+            records.append(StepTrace(step_name, dict(params), text, after))
             text = after
         return Trace(original, tuple(records))
 

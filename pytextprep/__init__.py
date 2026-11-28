@@ -23,7 +23,7 @@ from pytextprep.steps.filtering import remove_stopwords, expand_contractions
 from pytextprep.steps.morphology import stem
 from pytextprep.trace import StepTrace, Trace
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "Pipeline",

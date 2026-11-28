@@ -1,4 +1,4 @@
-"""Step-by-step tracing of a Pipeline run
+"""Step-by-step tracing of a Pipeline run.
 
 Example:
     >>> from pytextprep import Pipeline
@@ -29,21 +29,18 @@ def _word_diff(before: str, after: str) -> tuple[tuple[str, ...], tuple[str, ...
 class StepTrace:
     """What one pipeline step did to the text (read-only)."""
 
-    def __init__(
-        self,
-        step: str,
-        params: dict,
-        before: str,
-        after: str,
-        removed: tuple[str, ...],
-        added: tuple[str, ...],
-    ) -> None:
+    def __init__(self, step: str, params: dict, before: str, after: str) -> None:
         self._step = step
         self._params = params
         self._before = before
         self._after = after
-        self._removed = removed
-        self._added = added
+        self._diff: tuple[tuple[str, ...], tuple[str, ...]] | None = None
+
+    def _get_diff(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """Compute the word diff once, the first time it is needed."""
+        if self._diff is None:
+            self._diff = _word_diff(self._before, self._after)
+        return self._diff
 
     @property
     def step(self) -> str:
@@ -68,12 +65,12 @@ class StepTrace:
     @property
     def removed(self) -> tuple[str, ...]:
         """Return the words this step removed."""
-        return self._removed
+        return self._get_diff()[0]
 
     @property
     def added(self) -> tuple[str, ...]:
         """Return the words this step added."""
-        return self._added
+        return self._get_diff()[1]
 
     @property
     def changed(self) -> bool:
@@ -85,7 +82,7 @@ class StepTrace:
         """Return the word changes as text, e.g. '-don't +do +not'."""
         if not self.changed:
             return "(no change)"
-        words = [f"-{w}" for w in self._removed] + [f"+{w}" for w in self._added]
+        words = [f"-{w}" for w in self.removed] + [f"+{w}" for w in self.added]
         return " ".join(words) if words else "(whitespace only)"
 
     def __repr__(self) -> str:
