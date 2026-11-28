@@ -1,126 +1,28 @@
 import unittest
 
-import pytextprep 
+import pytextprep
 from pytextprep import (
     Pipeline,
     available_steps,
     get_step,
-    register_step,                     
+    register_step,
     remove_urls,
     remove_punctuation,
     normalize_repeating_chars,
 )
 from pytextprep.exceptions import (
-    PyTextPrepError,                   
+    PyTextPrepError,
     UnknownStepError,
     InvalidStepParamsError,
 )
-class TestPipeline(unittest.TestCase):
+from pytextprep.registry import STEP_REGISTRY
 
-    def test_empty_pipeline(self):
-        pipeline = Pipeline([])
-        self.assertEqual(pipeline.transform("Hello World"), "Hello World")
 
-    def test_single_step(self):
-        pipeline = Pipeline([
-            ("lowercase", {})
-        ])
-        self.assertEqual(pipeline.transform("HELLO WORLD"), "hello world")
+class TestPipelineValidation(unittest.TestCase):
+    """Mistakes are caught when the Pipeline is built, not when it runs."""
 
-    def test_multiple_steps(self):
-        pipeline = Pipeline([
-            ("lowercase", {}),
-            ("normalize_whitespace", {})
-        ])
-        self.assertEqual(
-            pipeline.transform("  HELLO    WORLD  "),
-            "hello world"
-        )
-
-    def test_unknown_step(self):
-        with self.assertRaises(UnknownStepError):
-            Pipeline([("lowercas", {})])
-
-    def test_invalid_parameter(self):
-        with self.assertRaises(InvalidStepParamsError):
-            Pipeline([
-                ("lowercase", {"unknown_param": True})
-            ])
-
-    def test_text_parameter_is_reserved(self):
-        with self.assertRaises(InvalidStepParamsError):
-            Pipeline([
-                ("lowercase", {"text": "hello"})
-            ])
-
-    def test_transform_returns_tokens(self):
-        pipeline = Pipeline([
-            ("lowercase", {})
-        ])
-        self.assertEqual(
-            pipeline.transform("HELLO WORLD", return_tokens=True),
-            ["hello", "world"]
-        )
-
-    def test_transform_batch(self):
-        pipeline = Pipeline([
-            ("lowercase", {})
-        ])
-        self.assertEqual(
-            pipeline.transform_batch(["HELLO", "WORLD"]),
-            ["hello", "world"]
-        )
-
-    def test_transform_batch_returns_tokens(self):
-        pipeline = Pipeline([
-            ("lowercase", {})
-        ])
-        self.assertEqual(
-            pipeline.transform_batch(
-                ["HELLO WORLD", "GOOD MORNING"],
-                return_tokens=True
-            ),
-            [["hello", "world"], ["good", "morning"]]
-        )
-
-    def test_steps_property_returns_copy(self):
-        pipeline = Pipeline([
-            ("lowercase", {})
-        ])
-
-        steps = pipeline.steps
-        steps.clear()
-
-        self.assertEqual(
-            pipeline.steps,
-            [("lowercase", {})]
-        )
-
-    def test_repr(self):
-        pipeline = Pipeline([
-            ("lowercase", {})
-        ])
-        self.assertEqual(
-            repr(pipeline),
-            "Pipeline(steps=[('lowercase', {})])"
-        )
-
-    def test_pipeline_does_not_change_original_input_list(self):
-        steps = [("lowercase", {})]
-        pipeline = Pipeline(steps)
-
-        steps.clear()
-
-        self.assertEqual(
-            pipeline.steps,
-            [("lowercase", {})]
-        )
-        # Edge case 12
-    def test_empty_pipeline_keeps_spaces(self):
-        self.assertEqual(Pipeline([]).transform("  Hi  "), "  Hi  ")
-
-    # Edge case 13: check the exact message, not just the type
     def test_unknown_step_message(self):
+        # Edge case 13: check the exact message, not just the type
         with self.assertRaises(UnknownStepError) as ctx:
             Pipeline([("remove_url", {})])
         self.assertEqual(
@@ -136,13 +38,39 @@ class TestPipeline(unittest.TestCase):
             "remove_punctuation() got an unexpected parameter 'keep_emoji'",
         )
 
-    # Edge case 14
-    def test_transform_batch_with_empty_string(self):
-        result = Pipeline([("lowercase", {})]).transform_batch(["a", "", "b"])
-        self.assertEqual(result, ["a", "", "b"])
+    def test_text_parameter_is_reserved(self):
+        with self.assertRaises(InvalidStepParamsError):
+            Pipeline([("lowercase", {"text": "hello"})])
 
-    # Edge case 15
+    def test_malformed_steps_raise_type_error(self):
+        for bad in ["lowercase", None, [("lowercase",)], [("lowercase", None)]]:
+            with self.subTest(steps=bad):
+                with self.assertRaises(TypeError):
+                    Pipeline(bad)
+
+
+class TestTransform(unittest.TestCase):
+
+    def test_empty_pipeline_keeps_spaces(self):
+        # Edge case 12
+        self.assertEqual(Pipeline([]).transform("  Hi  "), "  Hi  ")
+
+    def test_single_step(self):
+        pipeline = Pipeline([("lowercase", {})])
+        self.assertEqual(pipeline.transform("HELLO WORLD"), "hello world")
+
+    def test_multiple_steps(self):
+        pipeline = Pipeline([("lowercase", {}), ("normalize_whitespace", {})])
+        self.assertEqual(pipeline.transform("  HELLO    WORLD  "), "hello world")
+
+    def test_return_tokens(self):
+        pipeline = Pipeline([("lowercase", {})])
+        self.assertEqual(
+            pipeline.transform("HELLO WORLD", return_tokens=True), ["hello", "world"]
+        )
+
     def test_transform_twice_is_identical(self):
+        # Edge case 15
         pipeline = Pipeline([
             ("remove_stopwords", {"custom_words": ["check"]}),
             ("lowercase", {}),
@@ -150,15 +78,49 @@ class TestPipeline(unittest.TestCase):
         text = "Check THIS is not a test"
         self.assertEqual(pipeline.transform(text), pipeline.transform(text))
 
-    def test_malformed_steps_raise_type_error(self):
-        for bad in ["lowercase", None, [("lowercase",)], [("lowercase", None)]]:
-            with self.subTest(steps=bad):
-                with self.assertRaises(TypeError):
-                    Pipeline(bad)
-                    
-    def test_register_custom_step(self):
-        from pytextprep.registry import STEP_REGISTRY
 
+class TestTransformBatch(unittest.TestCase):
+
+    def test_transform_batch(self):
+        pipeline = Pipeline([("lowercase", {})])
+        self.assertEqual(pipeline.transform_batch(["HELLO", "WORLD"]), ["hello", "world"])
+
+    def test_transform_batch_with_empty_string(self):
+        # Edge case 14
+        result = Pipeline([("lowercase", {})]).transform_batch(["a", "", "b"])
+        self.assertEqual(result, ["a", "", "b"])
+
+    def test_transform_batch_returns_tokens(self):
+        pipeline = Pipeline([("lowercase", {})])
+        self.assertEqual(
+            pipeline.transform_batch(["HELLO WORLD", "GOOD MORNING"], return_tokens=True),
+            [["hello", "world"], ["good", "morning"]],
+        )
+
+
+class TestPipelineAPI(unittest.TestCase):
+    """The steps property and repr, and protection from outside changes."""
+
+    def test_steps_property_returns_copy(self):
+        pipeline = Pipeline([("lowercase", {})])
+        steps = pipeline.steps
+        steps.clear()
+        self.assertEqual(pipeline.steps, [("lowercase", {})])
+
+    def test_pipeline_does_not_change_original_input_list(self):
+        steps = [("lowercase", {})]
+        pipeline = Pipeline(steps)
+        steps.clear()
+        self.assertEqual(pipeline.steps, [("lowercase", {})])
+
+    def test_repr(self):
+        pipeline = Pipeline([("lowercase", {})])
+        self.assertEqual(repr(pipeline), "Pipeline(steps=[('lowercase', {})])")
+
+
+class TestRegistry(unittest.TestCase):
+
+    def test_register_custom_step(self):
         @register_step("_test_reverse")
         def _reverse(text: str) -> str:
             return text[::-1]
@@ -168,19 +130,8 @@ class TestPipeline(unittest.TestCase):
         finally:
             del STEP_REGISTRY["_test_reverse"]
 
-    def test_errors_share_base_class(self):
-        self.assertTrue(issubclass(UnknownStepError, PyTextPrepError))
-        self.assertTrue(issubclass(InvalidStepParamsError, PyTextPrepError))
-
-    def test_version_is_defined(self):
-        self.assertEqual(pytextprep.__version__, "0.2.0")
-
-
-
-class TestEveryStep(unittest.TestCase):
-    """Edge cases 1 and 2 for every registered step, read from the registry."""
-
     def test_every_step_rules(self):
+        """Edge cases 1 and 2 for every registered step, read from the registry."""
         for name in available_steps():
             func = get_step(name)
             with self.subTest(step=name):
@@ -190,6 +141,16 @@ class TestEveryStep(unittest.TestCase):
                         TypeError, f"expected str, got {type(bad).__name__}"
                     ):
                         func(bad)
+
+
+class TestPackage(unittest.TestCase):
+
+    def test_errors_share_base_class(self):
+        self.assertTrue(issubclass(UnknownStepError, PyTextPrepError))
+        self.assertTrue(issubclass(InvalidStepParamsError, PyTextPrepError))
+
+    def test_version_is_defined(self):
+        self.assertEqual(pytextprep.__version__, "0.2.0")
 
 
 class TestSpecExamples(unittest.TestCase):
@@ -213,15 +174,14 @@ class TestSpecExamples(unittest.TestCase):
             ("lowercase", {}),
         ])
         raw_text = "I don't like spam emails! Visit https://test.com right NOW."
-        self.assertEqual(
-            pipeline.transform(raw_text), "not like spam emails visit right"
-        )
+        self.assertEqual(pipeline.transform(raw_text), "not like spam emails visit right")
 
     def test_example_3_arabic(self):
         arabic = Pipeline([("normalize_arabic", {}), ("remove_punctuation", {})])
         self.assertEqual(
             arabic.transform("أَهْلاً بِكُم في الـــمـعهد!!"), "اهلا بكم في المعهد"
         )
+
 
 if __name__ == "__main__":
     unittest.main()
